@@ -1,0 +1,24 @@
+{
+  "name": "virallens-chat-docs",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Chat with your documents: a private, citation-first RAG app (Next.js + Express, TypeScript)",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/setup.mjs && concurrently -k -n api,web -c blue,green \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "concurrently -k -n api,web -c blue,green \"npm run start -w server\" \"npm run start -w web\"",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm run test -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
