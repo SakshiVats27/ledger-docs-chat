@@ -4,6 +4,53 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { api } from "@/lib/api";
+import { AuthShell } from "./AuthShell";
+import { Icon } from "./Icon";
+
+export function PasswordInput({
+  id,
+  value,
+  onChange,
+  autoComplete,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete: string;
+}) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input
+        id={id}
+        className="input pr-11"
+        type={show ? "text" : "password"}
+        autoComplete={autoComplete}
+        minLength={8}
+        required
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <button
+        type="button"
+        onClick={() => setShow((s) => !s)}
+        className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ink-300 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mark-strong"
+        aria-label={show ? "Hide password" : "Show password"}
+      >
+        <Icon name={show ? "eyeOff" : "eye"} className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+export function FormError({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="flex gap-2 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger" role="alert">
+      <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -27,56 +74,42 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <main className="flex min-h-full items-center justify-center px-4 py-16">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="font-serif text-2xl font-semibold tracking-tight">
-          Ledger
-        </Link>
-        <h1 className="mt-8 font-serif text-3xl">{isSignup ? "Create your account" : "Welcome back"}</h1>
-        <p className="mt-2 text-sm text-ink-soft">
-          {isSignup
-            ? "Your documents are visible only to you. Delete them at any time."
-            : "Sign in to ask questions about your documents."}
-        </p>
-        <form onSubmit={submit} className="mt-8 space-y-4">
-          <div>
-            <label className="label" htmlFor="email">Email</label>
-            <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div>
+    <AuthShell
+      title={isSignup ? "Create your account" : "Welcome back"}
+      subtitle={
+        isSignup
+          ? "Free to start. Your documents are visible only to you, and you can delete them at any time."
+          : "Sign in to ask questions about your documents."
+      }
+    >
+      <form onSubmit={submit} className="space-y-5">
+        <div>
+          <label className="label" htmlFor="email">Email</label>
+          <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div>
+          <div className="flex items-baseline justify-between">
             <label className="label" htmlFor="password">Password</label>
-            <input
-              id="password"
-              className="input"
-              type="password"
-              autoComplete={isSignup ? "new-password" : "current-password"}
-              minLength={8}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            {isSignup ? (
-              <p className="mt-1 text-xs text-ink-faint">At least 8 characters.</p>
-            ) : (
-              <p className="mt-1 text-right text-xs">
-                <Link className="text-ink-soft underline underline-offset-4 hover:text-ink" href="/forgot-password">
-                  Forgot password?
-                </Link>
-              </p>
+            {!isSignup && (
+              <Link className="text-sm text-ink-500 underline-offset-4 hover:text-ink hover:underline" href="/forgot-password">
+                Forgot password?
+              </Link>
             )}
           </div>
-          {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-          <button className="btn-primary w-full" disabled={busy}>
-            {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
-          </button>
-        </form>
-        <p className="mt-6 text-sm text-ink-soft">
-          {isSignup ? "Already have an account? " : "New here? "}
-          <Link className="font-medium text-ink underline underline-offset-4" href={isSignup ? "/login" : "/signup"}>
-            {isSignup ? "Sign in" : "Create an account"}
-          </Link>
-        </p>
-      </div>
-    </main>
+          <PasswordInput id="password" value={password} onChange={setPassword} autoComplete={isSignup ? "new-password" : "current-password"} />
+          {isSignup && <p className="mt-1.5 text-xs text-ink-500">At least 8 characters.</p>}
+        </div>
+        {error && <FormError>{error}</FormError>}
+        <button className="btn-primary w-full py-2.5" disabled={busy}>
+          {busy ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
+        </button>
+      </form>
+      <p className="mt-8 text-sm text-ink-500">
+        {isSignup ? "Already have an account? " : "New to Ledger? "}
+        <Link className="font-medium text-ink underline underline-offset-4" href={isSignup ? "/login" : "/signup"}>
+          {isSignup ? "Sign in" : "Create an account"}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

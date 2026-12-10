@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { FormError } from "@/components/AuthForm";
+import { AuthShell } from "@/components/AuthShell";
+import { Icon } from "@/components/Icon";
 import { api } from "@/lib/api";
 
 export default function ForgotPasswordPage() {
@@ -25,33 +28,38 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className="flex min-h-full items-center justify-center px-4 py-16">
-      <div className="w-full max-w-sm">
-        <Link href="/" className="font-serif text-2xl font-semibold tracking-tight">Ledger</Link>
-        <h1 className="mt-8 font-serif text-3xl">Reset your password</h1>
-        {sent ? (
-          <>
-            <p className="mt-4 rounded-md bg-green-50 px-3 py-3 text-sm text-green-800" role="status">{sent}</p>
-            <p className="mt-4 text-sm text-ink-soft">The link works once and expires in 30 minutes. Check your spam folder if it doesn&apos;t arrive.</p>
-          </>
-        ) : (
-          <>
-            <p className="mt-2 text-sm text-ink-soft">Enter the email you signed up with and we&apos;ll send you a link to set a new password.</p>
-            <form onSubmit={submit} className="mt-8 space-y-4">
-              <div>
-                <label className="label" htmlFor="email">Email</label>
-                <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-              <button className="btn-primary w-full" disabled={busy}>{busy ? "Sending…" : "Send reset link"}</button>
-            </form>
-          </>
-        )}
-        <p className="mt-6 text-sm text-ink-soft">
-          Remembered it?{" "}
-          <Link className="font-medium text-ink underline underline-offset-4" href="/login">Sign in</Link>
-        </p>
-      </div>
-    </main>
+    <AuthShell
+      title={sent ? "Check your email" : "Reset your password"}
+      subtitle={sent ? undefined : "Enter the email you signed up with and we'll send you a link to choose a new password."}
+    >
+      {sent ? (
+        <div className="space-y-4">
+          <p className="flex gap-2 rounded-lg bg-verified-soft px-3 py-3 text-sm text-verified" role="status">
+            <Icon name="checkCircle" className="mt-0.5 h-4 w-4 shrink-0" />
+            {sent}
+          </p>
+          <p className="text-sm leading-relaxed text-ink-500">
+            The link works once and expires in 30 minutes. If it doesn&apos;t arrive, check your spam folder or{" "}
+            <button className="font-medium text-ink underline underline-offset-4" onClick={() => setSent(null)}>
+              send it again
+            </button>
+            .
+          </p>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="space-y-5">
+          <div>
+            <label className="label" htmlFor="email">Email</label>
+            <input id="email" className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          {error && <FormError>{error}</FormError>}
+          <button className="btn-primary w-full py-2.5" disabled={busy}>{busy ? "Sending…" : "Send reset link"}</button>
+        </form>
+      )}
+      <p className="mt-8 text-sm text-ink-500">
+        Remembered it?{" "}
+        <Link className="font-medium text-ink underline underline-offset-4" href="/login">Sign in</Link>
+      </p>
+    </AuthShell>
   );
 }

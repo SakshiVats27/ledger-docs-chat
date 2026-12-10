@@ -1,21 +1,35 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError, formatBytes, type Doc, type DocVersion } from "@/lib/api";
+import { Icon, Spinner } from "./Icon";
 import { Modal } from "./Modal";
 
 type Props = {
   docs: Doc[];
-  excluded: Set<number>;
-  onToggle: (id: number) => void;
   onChanged: () => void;
   onAsk: (q: string) => void;
+  onFocusDoc: (id: number) => void;
   notify: (msg: string, kind?: "error" | "info") => void;
+  /** Lets the main area (empty state, drag and drop) reuse the same upload flow. */
+  registerUpload: (fn: (files: FileList | File[]) => void) => void;
 };
 
 type Pending = { file: File; existingId: number; existingName: string };
 
-export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, notify }: Props) {
+const ACCEPT = ".pdf,.docx,.txt,.md,.csv";
+
+function typeBadge(name: string) {
+  const ext = name.split(".").pop()?.toLowerCase() ?? "";
+  const map: Record<string, string> = { pdf: "bg-[#E8584A]", docx: "bg-[#3B6FD8]", csv: "bg-[#2E9C6A]", md: "bg-[#7B6AD8]", txt: "bg-ink-500" };
+  return (
+    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-[9px] font-bold uppercase text-white ${map[ext] ?? "bg-ink-500"}`}>
+      {ext.slice(0, 4) || "doc"}
+    </span>
+  );
+}
+
+export function DocumentsPanel({ docs, onChanged, onAsk, onFocusDoc, notify, registerUpload }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const versionInputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(0);
@@ -23,7 +37,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
   const [versionTarget, setVersionTarget] = useState<Doc | null>(null);
   const [details, setDetails] = useState<(Doc & { versions: DocVersion[] }) | null>(null);
   const [toDelete, setToDelete] = useState<Doc | null>(null);
-  const [dragOver, setDragOver] = useState(false);
+  const [filter, setFilter] = useState("");
 
   async function send(file: File, opts: { replaceDocumentId?: number; asNew?: boolean } = {}) {
     const form = new FormData();
@@ -33,6 +47,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
     setUploading((n) => n + 1);
     try {
       await api("/documents", { method: "POST", body: form });
+      notify(opts.replaceDocumentId ? `Uploading a new version of ${file.name}` : `Uploaded ${file.name}. Reading it now.`, "info");
       onChanged();
     } catch (e) {
       const err = e as ApiError;
@@ -50,6 +65,11 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
     for (const f of Array.from(files ?? [])) void send(f);
   }
 
+  useEffect(() => {
+    registerUpload((files) => uploadFiles(files));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   async function openDetails(doc: Doc) {
     try {
       const { document } = await api<{ document: Doc & { versions: DocVersion[] } }>(`/documents/${doc.id}`);
@@ -64,7 +84,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
     try {
       const r = await api<{ redactedAnswers: number }>(`/documents/${toDelete.id}`, { method: "DELETE" });
       notify(
-        `Deleted "${toDelete.name}"` + (r.redactedAnswers ? ` and removed ${r.redactedAnswers} answer(s) that quoted it.` : "."),
+        `Deleted ${toDelete.name}` + (r.redactedAnswers ? ` and removed ${r.redactedAnswers} answer${r.redactedAnswers > 1 ? "s" : ""} that quoted it.` : "."),
         "info"
       );
       setToDelete(null);
@@ -76,32 +96,29 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
   }
 
   const current = pending[0];
+  const shown = filter ? docs.filter((d) => d.name.toLowerCase().includes(filter.toLowerCase())) : docs;
 
   return (
-    <section
-      className={`flex min-h-0 flex-1 flex-col ${dragOver ? "bg-accent-soft" : ""}`}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragOver(false);
-        uploadFiles(e.dataTransfer.files);
-      }}
-    >
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <h2 className="label mb-0">Documents</h2>
-        <button className="btn-ghost px-2 py-1 text-xs" onClick={() => inputRef.current?.click()} disabled={uploading > 0}>
-          {uploading ? "Uploading…" : "+ Upload"}
+    <section className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center justify-between px-4 pb-2 pt-3">
+        <h2 className="text-[13px] font-semibold text-white/60">
+          Documents {docs.length > 0 && <span className="text-white/40">({docs.length})</span>}
+        </h2>
+        <button
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-white/70 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mark"
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading > 0}
+        >
+          {uploading ? <Spinner className="h-3.5 w-3.5" /> : <Icon name="upload" className="h-3.5 w-3.5" />}
+          {uploading ? "Uploading" : "Upload"}
         </button>
         <input
+          id="ledger-upload-input"
           ref={inputRef}
           type="file"
           multiple
           hidden
-          accept=".pdf,.docx,.txt,.md,.csv"
+          accept={ACCEPT}
           onChange={(e) => {
             uploadFiles(e.target.files);
             e.target.value = "";
@@ -111,7 +128,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
           ref={versionInputRef}
           type="file"
           hidden
-          accept=".pdf,.docx,.txt,.md,.csv"
+          accept={ACCEPT}
           onChange={(e) => {
             const f = e.target.files?.[0];
             if (f && versionTarget) void send(f, { replaceDocumentId: versionTarget.id });
@@ -121,64 +138,93 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
         />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
+      {docs.length > 5 && (
+        <div className="px-4 pb-2">
+          <input
+            className="w-full rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs text-white outline-none placeholder:text-white/40 focus:border-mark/60"
+            placeholder="Filter documents"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </div>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
         {docs.length === 0 && (
           <button
             onClick={() => inputRef.current?.click()}
-            className="mx-2 mt-2 w-[calc(100%-1rem)] rounded-lg border border-dashed border-paper-line p-6 text-center text-sm text-ink-soft hover:border-ink/30"
+            className="mx-2 mt-1 w-[calc(100%-1rem)] rounded-lg border border-dashed border-white/20 px-3 py-5 text-center text-sm text-white/70 hover:border-mark/60 hover:text-white"
           >
-            Drop files here or click to upload
-            <span className="mt-1 block text-xs text-ink-faint">PDF, DOCX, TXT, MD, CSV</span>
+            <Icon name="upload" className="mx-auto mb-1.5 h-5 w-5" />
+            Upload your first document
+            <span className="mt-1 block text-xs text-white/40">PDF, Word, TXT, Markdown or CSV</span>
           </button>
         )}
-        <ul className="space-y-1">
-          {docs.map((d) => (
-            <li key={d.id} className="group rounded-md px-2 py-2 hover:bg-black/[0.03]">
-              <div className="flex items-start gap-2">
-                <input
-                  type="checkbox"
-                  className="mt-1 accent-ink"
-                  checked={d.status === "ready" && !excluded.has(d.id)}
-                  disabled={d.status !== "ready"}
-                  onChange={() => onToggle(d.id)}
-                  title="Include in search"
-                  aria-label={`Include ${d.name} in search`}
-                />
-                <button className="min-w-0 flex-1 text-left" onClick={() => openDetails(d)}>
-                  <span className="block truncate text-sm font-medium" title={d.name}>{d.name}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-faint">
-                    {d.status === "processing" && <span className="animate-pulse text-accent">Processing…</span>}
-                    {d.status === "failed" && <span className="text-red-600">Failed</span>}
+        <ul className="space-y-0.5">
+          {shown.map((d) => (
+            <li key={d.id} className="group relative">
+              <button
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mark"
+                onClick={() => openDetails(d)}
+              >
+                {typeBadge(d.name)}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm text-white" title={d.name}>{d.name}</span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-white/50">
+                    {d.status === "processing" && (
+                      <span className="inline-flex items-center gap-1 text-mark">
+                        <Spinner className="h-3 w-3" /> Reading
+                      </span>
+                    )}
+                    {d.status === "failed" && <span className="text-[#FF9A8C]">Couldn&apos;t read this file</span>}
                     {d.status === "ready" && (
-                      <>
-                        <span>v{d.currentVersion}</span>
-                        {d.pageCount ? <span>{d.pageCount} pages</span> : null}
-                      </>
+                      <span>
+                        {d.processingVersion ? (
+                          <span className="inline-flex items-center gap-1 text-mark">
+                            <Spinner className="h-3 w-3" /> Reading version {d.processingVersion}
+                          </span>
+                        ) : (
+                          <>
+                            Version {d.currentVersion}
+                            {d.pageCount ? `, ${d.pageCount} page${d.pageCount > 1 ? "s" : ""}` : ""}
+                          </>
+                        )}
+                      </span>
                     )}
-                    {d.processingVersion && d.status === "ready" && (
-                      <span className="animate-pulse text-accent">v{d.processingVersion} processing…</span>
+                    {d.warnings.length > 0 && (
+                      <span className="inline-flex items-center text-mark" title="Open to see warnings">
+                        <Icon name="warning" className="h-3.5 w-3.5" />
+                      </span>
                     )}
-                    {d.warnings.length > 0 && <span className="text-amber-600" title={d.warnings.join("\n\n")}>⚠ check</span>}
                   </span>
-                  {d.error && <span className="mt-1 block text-xs text-red-600">{d.error}</span>}
+                </span>
+              </button>
+              {d.status === "ready" && (
+                <button
+                  className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-md bg-ink-700 px-2 py-1 text-[11px] font-medium text-white/80 hover:text-mark group-hover:block focus-visible:block"
+                  onClick={() => onFocusDoc(d.id)}
+                  title="Ask questions about this document only"
+                >
+                  Ask this
                 </button>
-              </div>
+              )}
             </li>
           ))}
         </ul>
       </div>
 
       {current && (
-        <Modal title="Same name as an existing document" onClose={() => setPending((p) => p.slice(1))}>
-          <p className="text-sm text-ink-soft">
-            You already have <strong className="text-ink">{current.existingName}</strong>. Is this a newer version of it?
+        <Modal title="This looks like a new version" onClose={() => setPending((p) => p.slice(1))}>
+          <p className="text-sm leading-relaxed text-ink-500">
+            You already have <strong className="text-ink">{current.existingName}</strong>. Should this file replace it?
           </p>
-          <p className="mt-2 text-sm text-ink-soft">
-            A new version replaces the old one for answers as soon as it is processed. The old version's text is removed from search, and older answers that quoted it are marked outdated.
-          </p>
-          <div className="mt-6 flex justify-end gap-2">
+          <ul className="mt-3 space-y-1.5 text-sm text-ink-500">
+            <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-verified" /> Answers switch to the new version once it&apos;s read.</li>
+            <li className="flex gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-verified" /> The old version is removed from search; older answers get marked outdated.</li>
+          </ul>
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button
-              className="btn-ghost"
+              className="btn-outline"
               onClick={() => {
                 void send(current.file, { asNew: true });
                 setPending((p) => p.slice(1));
@@ -193,7 +239,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
                 setPending((p) => p.slice(1));
               }}
             >
-              Upload as new version
+              Replace with new version
             </button>
           </div>
         </Modal>
@@ -202,69 +248,74 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
       {details && (
         <Modal title={details.name} onClose={() => setDetails(null)} wide>
           {details.warnings.length > 0 && (
-            <div className="mb-4 space-y-2">
+            <div className="mb-5 space-y-2">
               {details.warnings.map((w, i) => (
-                <p key={i} className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">⚠ {w}</p>
+                <p key={i} className="flex gap-2 rounded-lg bg-mark-soft px-3 py-2.5 text-sm text-ink">
+                  <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0" /> {w}
+                </p>
               ))}
             </div>
           )}
-          {details.error && <p className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{details.error}</p>}
+          {details.error && (
+            <p className="mb-5 flex gap-2 rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger">
+              <Icon name="warning" className="mt-0.5 h-4 w-4 shrink-0" /> {details.error}
+            </p>
+          )}
           {details.summary ? (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div>
-                <h3 className="label">What this document covers</h3>
+                <h3 className="section-title mb-1.5">What this document covers</h3>
                 <p className="text-sm leading-relaxed">{details.summary.summary}</p>
-                <p className="mt-1 text-xs text-ink-faint">AI-generated overview from the first pages. Check the document for details.</p>
+                <p className="mt-1.5 text-xs text-ink-500">Written by AI from the first pages, to help you get oriented.</p>
               </div>
               {details.summary.topics.length > 0 && (
-                <div className="flex flex-wrap gap-1">
+                <div className="flex flex-wrap gap-1.5">
                   {details.summary.topics.map((t) => (
-                    <span key={t} className="rounded-full bg-black/5 px-2 py-0.5 text-xs">{t}</span>
+                    <span key={t} className="rounded-full bg-canvas px-2.5 py-1 text-xs">{t}</span>
                   ))}
                 </div>
               )}
               {details.summary.questions.length > 0 && (
                 <div>
-                  <h3 className="label">Try asking</h3>
-                  <ul className="space-y-1">
+                  <h3 className="section-title mb-2">Questions to try</h3>
+                  <div className="flex flex-col gap-1.5">
                     {details.summary.questions.map((q) => (
-                      <li key={q}>
-                        <button
-                          className="text-left text-sm text-accent hover:underline"
-                          onClick={() => {
-                            setDetails(null);
-                            onAsk(q);
-                          }}
-                        >
-                          {q}
-                        </button>
-                      </li>
+                      <button
+                        key={q}
+                        className="rounded-lg border border-line px-3 py-2 text-left text-sm hover:border-ink/30 hover:bg-mark-soft"
+                        onClick={() => {
+                          setDetails(null);
+                          onAsk(q);
+                        }}
+                      >
+                        {q}
+                      </button>
                     ))}
-                  </ul>
+                  </div>
                 </div>
               )}
             </div>
           ) : (
-            details.status === "ready" && <p className="text-sm text-ink-soft">No overview available.</p>
+            details.status === "ready" && <p className="text-sm text-ink-500">No overview is available for this document.</p>
           )}
 
           <div className="mt-6">
-            <h3 className="label">Versions</h3>
-            <ul className="divide-y divide-paper-line rounded-md border border-paper-line text-sm">
+            <h3 className="section-title mb-2">Versions</h3>
+            <ul className="divide-y divide-line rounded-lg border border-line text-sm">
               {details.versions.map((v) => (
-                <li key={v.version} className="flex items-center justify-between gap-2 px-3 py-2">
+                <li key={v.version} className="flex items-center justify-between gap-3 px-3 py-2.5">
                   <span className="min-w-0 truncate">
-                    v{v.version} · {v.filename} <span className="text-ink-faint">({formatBytes(v.sizeBytes)})</span>
+                    Version {v.version}: {v.filename} <span className="text-ink-500">({formatBytes(v.sizeBytes)})</span>
                   </span>
-                  <span className="shrink-0 text-xs text-ink-faint">
+                  <span className="shrink-0 text-xs">
                     {v.version === details.currentVersion ? (
-                      <span className="font-medium text-green-700">answering</span>
+                      <span className="rounded-full bg-verified-soft px-2 py-0.5 font-medium text-verified">In use</span>
                     ) : v.status === "processing" ? (
-                      "processing"
+                      <span className="text-ink-500">Reading</span>
                     ) : v.status === "failed" ? (
-                      <span className="text-red-600">failed</span>
+                      <span className="text-danger">Failed</span>
                     ) : (
-                      "replaced"
+                      <span className="text-ink-500">Replaced</span>
                     )}
                   </span>
                 </li>
@@ -272,29 +323,42 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
             </ul>
           </div>
 
-          <div className="mt-6 flex justify-between gap-2">
-            <button className="btn-ghost text-red-600 hover:bg-red-50 hover:text-red-700" onClick={() => setToDelete(details)}>
-              Delete document
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <button className="btn-ghost text-danger hover:bg-danger-soft hover:text-danger" onClick={() => setToDelete(details)}>
+              <Icon name="trash" /> Delete document
             </button>
-            <button
-              className="btn-primary"
-              onClick={() => {
-                setVersionTarget(details);
-                setDetails(null);
-                versionInputRef.current?.click();
-              }}
-            >
-              Upload new version
-            </button>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button
+                className="btn-outline"
+                onClick={() => {
+                  setVersionTarget(details);
+                  setDetails(null);
+                  versionInputRef.current?.click();
+                }}
+              >
+                <Icon name="refresh" /> Upload new version
+              </button>
+              {details.status === "ready" && (
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    setDetails(null);
+                    onFocusDoc(details.id);
+                  }}
+                >
+                  <Icon name="target" /> Ask this document
+                </button>
+              )}
+            </div>
           </div>
         </Modal>
       )}
 
       {toDelete && (
-        <Modal title="Delete document?" onClose={() => setToDelete(null)}>
-          <p className="text-sm text-ink-soft">
-            <strong className="text-ink">{toDelete.name}</strong> and all its versions will be permanently deleted. Any answers in
-            your chats that quoted it will be removed too. This can&apos;t be undone.
+        <Modal title="Delete this document?" onClose={() => setToDelete(null)}>
+          <p className="text-sm leading-relaxed text-ink-500">
+            <strong className="text-ink">{toDelete.name}</strong> and all its versions will be permanently deleted. Answers in your chats that
+            quoted it will be removed too. This can&apos;t be undone.
           </p>
           <div className="mt-6 flex justify-end gap-2">
             <button className="btn-ghost" onClick={() => setToDelete(null)}>Cancel</button>

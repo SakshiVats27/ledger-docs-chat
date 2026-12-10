@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { Icon } from "./Icon";
 
 export function Modal({
   title,
@@ -20,18 +21,18 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`max-h-[85vh] w-full overflow-y-auto rounded-lg bg-white p-6 shadow-xl ${wide ? "max-w-2xl" : "max-w-md"}`}
+        className={`max-h-[90vh] w-full animate-rise overflow-y-auto rounded-t-2xl bg-white p-6 shadow-lift sm:rounded-2xl ${wide ? "sm:max-w-2xl" : "sm:max-w-md"}`}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="font-serif text-xl">{title}</h2>
-          <button className="btn-ghost -mr-2 -mt-1 px-2 py-1" onClick={onClose} aria-label="Close">
-            ✕
+          <h2 className="min-w-0 break-words text-lg font-semibold tracking-[-0.01em]">{title}</h2>
+          <button className="btn-ghost -mr-2 -mt-1 px-2 py-1.5" onClick={onClose} aria-label="Close">
+            <Icon name="x" />
           </button>
         </div>
         <div className="mt-4">{children}</div>

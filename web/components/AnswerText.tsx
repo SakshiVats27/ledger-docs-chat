@@ -2,7 +2,7 @@
 
 import type { Citation } from "@/lib/api";
 
-/** Renders an answer, turning [n] markers into clickable citation chips. */
+/** Renders an answer, turning [n] markers into highlighter-yellow citation chips. */
 export function AnswerText({
   text,
   citations,
@@ -17,7 +17,7 @@ export function AnswerText({
   const byN = new Map(citations.map((c) => [c.n, c]));
   const parts = text.split(/(\[\d+\])/g);
   return (
-    <div className="whitespace-pre-wrap leading-relaxed">
+    <div className="whitespace-pre-wrap text-[15px] leading-7">
       {parts.map((p, i) => {
         const m = p.match(/^\[(\d+)\]$/);
         const c = m ? byN.get(Number(m[1])) : undefined;
@@ -26,9 +26,10 @@ export function AnswerText({
           <button
             key={i}
             onClick={() => onCite(c)}
-            title={`${c.docName}${c.page ? `, page ${c.page}` : ""}`}
-            className={`mx-0.5 inline-flex h-5 min-w-5 -translate-y-0.5 items-center justify-center rounded px-1 align-middle text-[11px] font-semibold transition ${
-              active === c.n ? "bg-ink text-white" : "bg-accent-soft text-accent hover:bg-accent hover:text-white"
+            aria-pressed={active === c.n}
+            title={`See the passage: ${c.docName}${c.page ? `, page ${c.page}` : ""}`}
+            className={`mx-0.5 inline-flex h-5 min-w-5 -translate-y-px items-center justify-center rounded px-1 align-middle text-[11px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+              active === c.n ? "bg-ink text-mark" : "bg-mark text-ink hover:bg-mark-strong"
             }`}
           >
             {c.n}
@@ -37,4 +38,10 @@ export function AnswerText({
       })}
     </div>
   );
+}
+
+/** Plain-text version of an answer for copying (citation markers become "[n]" footnotes). */
+export function answerToClipboard(text: string, citations: Citation[]) {
+  const notes = citations.map((c) => `[${c.n}] ${c.docName}${c.page ? `, page ${c.page}` : ""}: "${c.quote}"`);
+  return notes.length ? `${text}\n\nSources:\n${notes.join("\n")}` : text;
 }

@@ -8,26 +8,69 @@ body {
 }
 
 body {
-  @apply bg-paper text-ink antialiased;
+  @apply bg-canvas text-ink antialiased;
+}
+
+::selection {
+  background: #ffe58a;
+  color: #14213d;
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-mark-strong focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply btn bg-ink text-white hover:bg-black;
+    @apply btn bg-ink text-white hover:bg-ink-700;
+  }
+  /* The brand action: highlighter yellow. Used sparingly (one per screen). */
+  .btn-mark {
+    @apply btn bg-mark font-semibold text-ink hover:bg-mark-strong;
+  }
+  .btn-outline {
+    @apply btn border border-line bg-white text-ink hover:border-ink/30;
   }
   .btn-ghost {
-    @apply btn text-ink-soft hover:bg-black/5 hover:text-ink;
+    @apply btn text-ink-500 hover:bg-ink/5 hover:text-ink;
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700;
+    @apply btn bg-danger text-white hover:bg-[#9a2f23];
   }
   .input {
-    @apply w-full rounded-md border border-paper-line bg-white px-3 py-2 text-sm outline-none transition focus:border-ink/40 focus:ring-2 focus:ring-accent/20;
+    @apply w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none transition placeholder:text-ink-300 focus:border-ink focus:ring-2 focus:ring-mark/70;
   }
   .label {
-    @apply mb-1 block text-xs font-medium uppercase tracking-wide text-ink-faint;
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .section-title {
+    @apply text-[13px] font-semibold text-ink-500;
+  }
+
+  /* The signature: a highlighter stroke behind text, as you'd mark a printed page. */
+  .hl {
+    background-image: linear-gradient(
+      100deg,
+      transparent 0.2em,
+      theme("colors.mark.DEFAULT") 0.2em,
+      theme("colors.mark.DEFAULT") calc(100% - 0.2em),
+      transparent calc(100% - 0.2em)
+    );
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    background-position: 0 0.12em;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    padding: 0 0.15em;
+    border-radius: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
