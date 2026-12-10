@@ -79,7 +79,7 @@ async function ingest(job: IngestJob) {
     }
   } catch (e) {
     const userMsg =
-      e instanceof ParseError ? e.message : e instanceof AIError ? e.message : "Processing failed. Please try again.";
+      e instanceof ParseError ? e.message : e instanceof AIError ? e.message : "We couldn't process this file. Please try uploading it again.";
     if (!(e instanceof ParseError)) console.error("[ingest] failed", e);
     if (!docExists(documentId)) return;
     deleteChunks(documentId, { onlyVersion: version });

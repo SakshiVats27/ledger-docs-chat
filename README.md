@@ -68,6 +68,54 @@ Question ─► rewrite follow-ups ─► hybrid search (vectors + BM25, RRF) ov
    verified citation is replaced by "I couldn't find an answer…". The UI shows each source with the
    quote highlighted in context.
 
+### Architecture
+
+**High-level design**
+
+```mermaid
+flowchart LR
+  U[User browser] -->|HTTPS, httpOnly cookie| W[Next.js web app :3000]
+  W -->|REST JSON / multipart| A[Express API :4000]
+  A --> DB[(SQLite<br/>users, documents, chunks + vectors,<br/>FTS5 index, chats, citations)]
+  A -->|embeddings + answers| L[LLM provider<br/>OpenAI or Gemini]
+  A -.->|reset links| M[SMTP email<br/>optional]
+```
+
+**Low-level design: question to answer**
+
+```mermaid
+sequenceDiagram
+  participant UI as Web UI
+  participant API as chat route
+  participant R as retrieve.ts
+  participant LLM as LLM provider
+  participant V as verify.ts
+  UI->>API: POST /conversations/:id/messages
+  API->>LLM: rewrite follow-up into standalone question
+  API->>R: search (this user's current versions only)
+  R->>LLM: embed question
+  R-->>API: top chunks (vector + BM25, RRF)
+  alt similarity below threshold
+    API-->>UI: "couldn't find an answer"
+  else
+    API->>LLM: excerpts + question, JSON with quotes
+    API->>V: check every quote exists in its excerpt
+    V-->>API: verified citations (or refusal)
+    API-->>UI: answer + citations (doc, page, version)
+  end
+```
+
+**Low-level design: upload**
+
+```mermaid
+flowchart LR
+  F[File in memory] --> P[parse.ts<br/>PDF/DOCX/TXT/CSV,<br/>tables kept as rows] --> C[chunk.ts<br/>per page, header carry-over]
+  C --> E[embed] --> T{{one transaction}}
+  T --> I[insert new version chunks + FTS]
+  T --> D[delete old version chunks]
+  P --> S[safety.ts<br/>injection scan] --> Wn[document warnings]
+```
+
 ### How each user concern is handled
 
 | What users said | What the app does |

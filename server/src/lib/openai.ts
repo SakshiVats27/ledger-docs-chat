@@ -6,9 +6,14 @@ export class AIError extends Error {
   }
 }
 
+// Messages shown to end users. Technical details are logged on the server only.
+const UNAVAILABLE = "The assistant is temporarily unavailable. Please try again later.";
+const BUSY = "The assistant is busy right now. Please wait a minute and try again.";
+
 async function call<T>(path: string, body: unknown, attempt = 0): Promise<T> {
   if (!config.openaiKey) {
-    throw new AIError("OPENAI_API_KEY is not set on the server. Add it to .env and restart.", 503);
+    console.error("[openai] OPENAI_API_KEY is not set. Add it to .env and restart.");
+    throw new AIError(UNAVAILABLE, 503);
   }
   const res = await fetch(`${config.openaiBaseUrl}${path}`, {
     method: "POST",
@@ -32,16 +37,17 @@ async function call<T>(path: string, body: unknown, attempt = 0): Promise<T> {
   }
   // Do not leak the provider's raw error (may include request details) to clients.
   console.error(`[openai] ${path} ${res.status}: ${text.slice(0, 500)}`);
-  if (res.status === 401) throw new AIError("The AI provider rejected the API key. Check OPENAI_API_KEY.", 503);
+  if (res.status === 401 || res.status === 403) throw new AIError(UNAVAILABLE, 503); // bad key: see log above
   if (/insufficient_quota|credit_balance|billing/i.test(text) && res.status !== 503) {
     throw new AIError(
       res.status === 429 && /free_tier|rate-limits/i.test(text)
-        ? "The AI provider's free-tier limit was reached. Wait a minute and try again."
-        : "The AI provider account has no credits left. Add billing credits, then try again.",
+        ? BUSY
+        : UNAVAILABLE,
       503
     );
   }
-  throw new AIError(`The AI provider returned an error (${res.status}). Please try again.`);
+  if (res.status === 429 || res.status >= 500) throw new AIError(BUSY, 503);
+  throw new AIError(`Something went wrong while preparing the answer. Please try again. (code ${res.status})`);
 }
 
 /** Embeds texts in batches. Returns unit-normalised vectors so dot product = cosine. */
@@ -92,7 +98,7 @@ export async function chat(
     return opts.json ? extractJson(text) : text;
   } catch (e) {
     // Some OpenAI-compatible providers don't support JSON mode: retry once without it.
-    if (useJsonMode && e instanceof AIError && e.message.includes("(400)")) {
+    if (useJsonMode && e instanceof AIError && e.message.includes("code 400")) {
       jsonModeSupported = false;
       console.warn("[openai] provider rejected response_format=json_object; falling back to prompt-only JSON");
       return chat(messages, opts);

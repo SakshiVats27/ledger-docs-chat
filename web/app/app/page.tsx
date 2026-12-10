@@ -161,8 +161,8 @@ export default function AppPage() {
   const onDocsChanged = useCallback(async () => {
     await loadDocs();
     if (convId) {
-      const { messages } = await api<{ messages: Message[] }>(`/chat/conversations/${convId}/messages`).catch(() => ({ messages }));
-      setMessages(messages);
+      const fresh = await api<{ messages: Message[] }>(`/chat/conversations/${convId}/messages`).catch(() => null);
+      if (fresh) setMessages(fresh.messages);
       setSource(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

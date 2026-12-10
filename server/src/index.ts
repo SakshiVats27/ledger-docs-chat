@@ -26,7 +26,7 @@ app.use((_req, res, next) => {
 app.use((req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   const origin = req.get("origin");
-  if (origin && origin !== config.webOrigin) return res.status(403).json({ error: "Forbidden origin" });
+  if (origin && origin !== config.webOrigin) return res.status(403).json({ error: "This request was blocked for security reasons. Please reload the page and try again." });
   next();
 });
 

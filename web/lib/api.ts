@@ -59,12 +59,27 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
       headers: json !== undefined ? { "Content-Type": "application/json", ...headers } : headers,
       body: json !== undefined ? JSON.stringify(json) : rest.body,
     });
-  } catch {
-    throw new ApiError("Can't reach the server. Is the API running on " + API_URL + "?", 0);
+  } catch (e) {
+    // Technical detail goes to the browser console for developers, not to the user.
+    console.error(`[api] network error calling ${path}`, e);
+    throw new ApiError("We couldn't connect to Ledger. Check your internet connection and try again in a moment.", 0);
   }
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new ApiError(String(body.error || `Request failed (${res.status})`), res.status, body);
+  if (!res.ok) {
+    if (res.status >= 500) console.error(`[api] ${res.status} from ${path}`, body);
+    throw new ApiError(friendlyError(res.status, body.error), res.status, body);
+  }
   return body as T;
+}
+
+/** The server already sends readable messages for expected errors; this covers the rest. */
+function friendlyError(status: number, serverMessage: unknown): string {
+  if (typeof serverMessage === "string" && serverMessage && status < 500) return serverMessage;
+  if (status === 401) return "Please sign in again.";
+  if (status === 413) return "This file is too large to upload.";
+  if (status === 429) return "You're going a bit fast. Please wait a moment and try again.";
+  if (status === 503 && typeof serverMessage === "string" && serverMessage) return serverMessage;
+  return "Something went wrong on our side. Please try again.";
 }
 
 export function formatBytes(n: number) {
