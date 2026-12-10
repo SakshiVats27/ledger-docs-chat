@@ -14,7 +14,8 @@
     "start": "concurrently -k -n api,web -c blue,green \"npm run start -w server\" \"npm run start -w web\"",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "test": "npm run test -w server",
-    "test:e2e": "npm run test:e2e -w server"
+    "test:e2e": "npm run test:e2e -w server",
+    "build:single": "npm run build -w server && STATIC_EXPORT=1 npm run build -w web"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

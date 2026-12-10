@@ -34,6 +34,21 @@ In VS Code: open the folder, open a terminal (`` Ctrl+` ``) and run the two comm
 
 ---
 
+## Deploy (Render, free)
+
+The whole app runs as **one** Render web service: `npm run build:single` exports the Next.js site
+to `web/out`, and the Express API serves it, so the site and API share one URL.
+
+1. Render dashboard: **New > Blueprint**, pick this repo (it reads `render.yaml`).
+2. Paste your AI key when asked (`OPENAI_API_KEY`), then **Apply**.
+3. Open the `onrender.com` URL once the deploy is live.
+
+On the free plan the database resets when the service restarts, and the first visit after
+~15 idle minutes is slow. To keep data, switch to a paid plan and enable the disk block in
+`render.yaml`.
+
+---
+
 ## How it works
 
 ```

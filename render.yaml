@@ -1,28 +1,33 @@
-# Render Blueprint for the API (the Next.js frontend is deployed on Vercel).
-# New > Blueprint in the Render dashboard picks this file up.
+# Render Blueprint: the whole app (website + API) as ONE free web service.
+# Render dashboard: New > Blueprint > pick this repo.
+#
+# Free plan note: Render's free instances have no persistent disk, so the SQLite database
+# (accounts, documents, chats) resets whenever the service restarts or redeploys, and the
+# service sleeps after ~15 minutes idle (first request then takes a while).
+# To keep data: change plan to "starter" and uncomment the disk block + DATABASE_PATH below.
 services:
   - type: web
-    name: ledger-api
+    name: ledger
     runtime: node
-    plan: starter            # persistent disks need a paid instance
-    buildCommand: npm ci --include=dev && npm run build -w server
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build:single
     startCommand: npm run start -w server
     healthCheckPath: /api/health
-    disk:
-      name: ledger-data
-      mountPath: /var/data
-      sizeGB: 1
+    # disk:
+    #   name: ledger-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "22"
       - key: NODE_ENV
         value: production
-      - key: DATABASE_PATH
-        value: /var/data/app.db
+      # - key: DATABASE_PATH
+      #   value: /var/data/app.db
       - key: JWT_SECRET
         generateValue: true
       - key: OPENAI_API_KEY
-        sync: false          # you'll be asked to paste it
+        sync: false          # you'll be asked to paste your Gemini/OpenAI key
       - key: OPENAI_BASE_URL
         value: https://generativelanguage.googleapis.com/v1beta/openai
       - key: CHAT_MODEL
@@ -37,5 +42,3 @@ services:
         value: "50"
       - key: MIN_SIMILARITY
         value: "0.4"
-      - key: WEB_ORIGIN
-        sync: false          # your Vercel URL, e.g. https://ledger-docs-chat.vercel.app
