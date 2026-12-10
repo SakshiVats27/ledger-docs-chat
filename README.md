@@ -110,7 +110,7 @@ Question ─► rewrite follow-ups ─► hybrid search (vectors + BM25, RRF) ov
 - **Version diff / "what changed?"** Needs keeping old versions, which conflicts with "answers must
   never come from the old one" unless designed carefully. Deliberately deferred.
 - **Sharing / teams / roles.** Privacy is simpler and stronger with single-owner data for v1.
-- **Email verification, password reset, SSO.** Necessary for a public launch; out of scope for 48h.
+- **Email verification, SSO.** Necessary for a public launch; out of scope for 48h. (Password reset *is* built.)
 - **Encryption at rest per user.** Relies on disk encryption of the host for now.
 - **Multi-column layout detection, charts and images.** Two-column PDFs can interleave lines.
 - **Streaming, conversation memory beyond 6 messages, multi-language UI.**
@@ -185,6 +185,8 @@ Lesson: tests built from the AI's own idea of the input can share its blind spot
 |---|---|---|
 | POST | `/api/auth/signup`, `/api/auth/login`, `/api/auth/logout` | session |
 | GET | `/api/auth/me` | current user |
+| POST | `/api/auth/forgot-password` | `{ email }` → emails a single-use reset link (same reply whether or not the account exists) |
+| POST | `/api/auth/reset-password` | `{ token, password }` → sets new password, signs out all other sessions |
 | DELETE | `/api/auth/account` | delete account + all data (password required) |
 | GET | `/api/documents` | list documents |
 | POST | `/api/documents` | multipart `file`, optional `replaceDocumentId` or `asNew=true` |
@@ -194,6 +196,19 @@ Lesson: tests built from the AI's own idea of the input can share its blind spot
 | GET | `/api/chat/conversations/:id/messages` | messages + citations |
 | POST | `/api/chat/conversations/:id/messages` | ask `{ content, documentIds? }` |
 | DELETE | `/api/chat/conversations/:id` | delete chat |
+
+---
+
+## Password reset
+
+"Forgot password?" on the sign-in page emails a reset link. The link works once and expires
+after 30 minutes. Only a SHA-256 hash of the token is stored. The endpoint gives the same answer
+whether or not the email has an account, so it can't be used to discover who is signed up.
+Resetting signs out every existing session.
+
+To send real emails, set `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` and `MAIL_FROM` in `.env`
+(for example a Gmail app password or any SMTP provider). **Without SMTP, in development, the reset
+link is printed in the API terminal**, so you can test the flow locally.
 
 ---
 

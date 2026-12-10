@@ -16,7 +16,8 @@ declare global {
 }
 
 export function setSession(res: Response, userId: number) {
-  const token = jwt.sign({ sub: String(userId) }, config.jwtSecret, { expiresIn: "7d" });
+  const row = db.prepare("SELECT session_version FROM users WHERE id = ?").get(userId) as { session_version: number };
+  const token = jwt.sign({ sub: String(userId), ver: row.session_version }, config.jwtSecret, { expiresIn: "7d" });
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
@@ -35,10 +36,14 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.cookies?.[COOKIE_NAME];
   if (!token) return res.status(401).json({ error: "Not signed in" });
   try {
-    const payload = jwt.verify(token, config.jwtSecret) as { sub: string };
+    const payload = jwt.verify(token, config.jwtSecret) as { sub: string; ver?: number };
     const userId = Number(payload.sub);
-    const exists = db.prepare("SELECT 1 FROM users WHERE id = ?").get(userId);
-    if (!exists) return res.status(401).json({ error: "Account no longer exists" });
+    const user = db.prepare("SELECT session_version FROM users WHERE id = ?").get(userId) as
+      | { session_version: number }
+      | undefined;
+    if (!user) return res.status(401).json({ error: "Account no longer exists" });
+    // Sessions issued before a password reset are no longer valid.
+    if ((payload.ver ?? 0) !== user.session_version) return res.status(401).json({ error: "Session expired" });
     req.userId = userId;
     next();
   } catch {

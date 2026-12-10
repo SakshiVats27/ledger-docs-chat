@@ -55,7 +55,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            {isSignup && <p className="mt-1 text-xs text-ink-faint">At least 8 characters.</p>}
+            {isSignup ? (
+              <p className="mt-1 text-xs text-ink-faint">At least 8 characters.</p>
+            ) : (
+              <p className="mt-1 text-right text-xs">
+                <Link className="text-ink-soft underline underline-offset-4 hover:text-ink" href="/forgot-password">
+                  Forgot password?
+                </Link>
+              </p>
+            )}
           </div>
           {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
           <button className="btn-primary w-full" disabled={busy}>

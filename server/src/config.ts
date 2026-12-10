@@ -33,4 +33,12 @@ export const config = {
   minMaxTokens: num("MIN_MAX_TOKENS", 1),
   embedBatch: num("EMBED_BATCH", 96),
   isProd: process.env.NODE_ENV === "production",
+  // Password reset emails. Without SMTP_HOST, reset links are printed in the API console (dev only).
+  smtp: {
+    host: process.env.SMTP_HOST?.trim() || "",
+    port: num("SMTP_PORT", 587),
+    user: process.env.SMTP_USER?.trim() || "",
+    pass: process.env.SMTP_PASS?.trim() || "",
+    from: process.env.MAIL_FROM?.trim() || "Ledger <no-reply@localhost>",
+  },
 };

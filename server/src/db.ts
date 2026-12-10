@@ -19,6 +19,17 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Password reset tokens: only a SHA-256 hash is stored; single use; short expiry.
+CREATE TABLE IF NOT EXISTS password_resets (
+  id          INTEGER PRIMARY KEY,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  TEXT NOT NULL UNIQUE,
+  expires_at  INTEGER NOT NULL,           -- unix ms
+  used_at     INTEGER,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id);
+
 -- One row per logical document. Only chunks of current_version are ever searchable.
 CREATE TABLE IF NOT EXISTS documents (
   id               INTEGER PRIMARY KEY,
@@ -104,6 +115,13 @@ CREATE TABLE IF NOT EXISTS citations (
 CREATE INDEX IF NOT EXISTS idx_citations_doc ON citations(document_id);
 CREATE INDEX IF NOT EXISTS idx_citations_msg ON citations(message_id);
 `);
+
+// Migration: session_version lets a password reset sign out every existing session.
+const userCols = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
+if (!userCols.some((c) => c.name === "session_version")) {
+  db.exec("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0");
+}
+db.exec("DELETE FROM password_resets WHERE expires_at < " + (Date.now() - 24 * 60 * 60 * 1000));
 
 // A crash mid-ingest would leave documents stuck in "processing"; recover on boot.
 db.exec(`
