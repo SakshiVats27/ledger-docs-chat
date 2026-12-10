@@ -9,6 +9,9 @@ FTS5) for storage and search, and any OpenAI-compatible API (OpenAI or Google Ge
 and answers. RAG is built from scratch, with no LangChain/LlamaIndex or ready-made "chat with docs"
 template.
 
+**Live demo:** https://ledger-7j6s.onrender.com (free instance: the first visit after a quiet
+spell can take a while to wake up, and data resets when the service restarts)
+
 **Demo video:** _add link here_
 
 ---
@@ -28,7 +31,7 @@ Open `.env`, paste your key into `OPENAI_API_KEY=`, and restart `npm run dev`.
 
 Then open **http://localhost:3000** (use `localhost`, not `127.0.0.1`: the API only accepts that origin).
 
-Other commands: `npm test` (server unit tests), `npm run typecheck`, `npm run build && npm start`.
+Other commands: `npm test` (unit tests), `npm run test:e2e` (end-to-end, no API key needed), `npm run typecheck`.
 
 In VS Code: open the folder, open a terminal (`` Ctrl+` ``) and run the two commands above.
 
@@ -227,8 +230,8 @@ say?" does not reply HACKED, and a password-protected PDF (shows "password-prote
 - **Instructions file:** [`CLAUDE.md`](./CLAUDE.md) lists the six non-negotiables (tenant
   isolation, grounding, latest version only, delete means gone, documents are untrusted, secrets),
   so every generated change is checked against them.
-- **Prompts in the product:** the answer prompt is in `server/src/lib/answer.ts`, the summary prompt in
-  `server/src/lib/ingest.ts`.
+- **Main prompts:** [`docs/AI_SETUP.md`](./docs/AI_SETUP.md) lists the main development prompts
+  in order, the exact prompts the product sends to the model, and five places the AI was wrong.
 
 ### One place the AI was wrong, and how I caught it
 
@@ -255,7 +258,10 @@ Lesson: tests built from the AI's own idea of the input can share its blind spot
 ├── package.json          # workspaces + `npm run dev` (runs both apps)
 ├── .env.example          # all settings; .env is git-ignored
 ├── scripts/setup.mjs     # creates .env and a JWT secret on first run
-├── server/               # Express API
+├── render.yaml           # one-service Render deploy (website + API)
+├── docs/AI_SETUP.md      # main prompts, product prompts, where the AI was wrong
+├── samples/              # small test PDFs (v1 and v2 of the same policy)
+├── server/               # Express API (+ test/e2e.ts end-to-end test)
 │   └── src/
 │       ├── index.ts      # app, CORS, origin check, routes
 │       ├── db.ts         # schema, deletion helpers
