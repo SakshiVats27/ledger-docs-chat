@@ -1,0 +1,41 @@
+# Render Blueprint for the API (the Next.js frontend is deployed on Vercel).
+# New > Blueprint in the Render dashboard picks this file up.
+services:
+  - type: web
+    name: ledger-api
+    runtime: node
+    plan: starter            # persistent disks need a paid instance
+    buildCommand: npm ci --include=dev && npm run build -w server
+    startCommand: npm run start -w server
+    healthCheckPath: /api/health
+    disk:
+      name: ledger-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /var/data/app.db
+      - key: JWT_SECRET
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false          # you'll be asked to paste it
+      - key: OPENAI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai
+      - key: CHAT_MODEL
+        value: gemini-flash-lite-latest
+      - key: EMBEDDING_MODEL
+        value: gemini-embedding-001
+      - key: REASONING_EFFORT
+        value: low
+      - key: MIN_MAX_TOKENS
+        value: "2048"
+      - key: EMBED_BATCH
+        value: "50"
+      - key: MIN_SIMILARITY
+        value: "0.4"
+      - key: WEB_ORIGIN
+        sync: false          # your Vercel URL, e.g. https://ledger-docs-chat.vercel.app

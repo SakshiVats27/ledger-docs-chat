@@ -9,7 +9,13 @@ loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "..", ".env") }
 const nextConfig = {
   reactStrictMode: true,
   env: {
-    NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000",
+    // In production the browser calls /api on the same domain and Next forwards it to the API
+    // (see rewrites below), so session cookies stay first-party. Locally it calls the API directly.
+    NEXT_PUBLIC_API_URL: process.env.API_PROXY_TARGET ? "" : process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000",
+  },
+  async rewrites() {
+    const target = process.env.API_PROXY_TARGET?.replace(/\/$/, "");
+    return target ? [{ source: "/api/:path*", destination: `${target}/api/:path*` }] : [];
   },
   async headers() {
     return [

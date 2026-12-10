@@ -15,7 +15,12 @@ const creds = z.object({
   password: z.string().min(8, "Password must be at least 8 characters").max(200),
 });
 
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, key: (req) => `auth:${req.ip}` });
+// Keyed by IP + email: behind a proxy many users can share one IP, so IP alone could lock everyone out.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  key: (req) => `auth:${req.ip}:${String(req.body?.email ?? "").toLowerCase().slice(0, 254)}`,
+});
 
 authRouter.post(
   "/signup",

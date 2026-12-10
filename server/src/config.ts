@@ -17,7 +17,8 @@ if (!jwtSecret || jwtSecret.length < 32) {
 }
 
 export const config = {
-  port: num("API_PORT", 4000),
+  // Hosts like Railway/Render provide PORT.
+  port: num("API_PORT", num("PORT", 4000)),
   webOrigin: process.env.WEB_ORIGIN || "http://localhost:3000",
   jwtSecret,
   openaiKey: process.env.OPENAI_API_KEY?.trim() || "",
