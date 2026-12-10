@@ -37,6 +37,7 @@ export type Message = {
   content: string;
   grounded: boolean;
   redacted: boolean;
+  outdated: boolean;
   createdAt: string;
   citations: Citation[];
 };

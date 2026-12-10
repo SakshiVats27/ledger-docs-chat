@@ -50,6 +50,16 @@ test("chunks never span pages and repeat table headers when a table is split", (
   for (const r of rows) assert.ok(all.includes(r), `missing row ${r}`);
 });
 
+test("a table that continues onto the next page keeps its header", () => {
+  const chunks = chunkPages([
+    { page: 4, text: "Fee schedule\nPlan | Monthly fee | Setup fee\nBasic | $10 | $0\nPro | $25 | $5" },
+    { page: 5, text: "Team | $60 | $20\nEnterprise | $200 | $100\nNotes follow here in plain prose." },
+  ]);
+  const p5 = chunks.find((c) => c.page === 5)!;
+  assert.match(p5.text, /^\[table continues from previous page; header: Plan \| Monthly fee \| Setup fee\]/);
+  assert.ok(p5.text.includes("Enterprise | $200 | $100"));
+});
+
 const R = (text: string, page = 1): Retrieved => ({
   chunkId: 1, documentId: 7, docName: "policy.pdf", version: 2, page, text, similarity: 0.6, keywordHit: true,
 });

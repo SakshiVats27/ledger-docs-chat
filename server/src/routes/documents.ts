@@ -3,7 +3,7 @@ import { Router } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { config } from "../config.js";
-import { db, deleteChunks, redactAnswersCiting } from "../db.js";
+import { checkpoint, db, deleteChunks, redactAnswersCiting } from "../db.js";
 import { requireAuth } from "../lib/auth.js";
 import { idParam, wrap } from "../lib/http.js";
 import { enqueueIngest } from "../lib/ingest.js";
@@ -79,6 +79,7 @@ documentsRouter.post(
   wrap(async (req, res) => {
     const file = req.file;
     if (!file) return res.status(400).json({ error: "No file uploaded" });
+    if (file.size === 0) return res.status(400).json({ error: "This file is empty. Please choose a file with content." });
     const { replaceDocumentId, asNew } = z
       .object({ replaceDocumentId: z.coerce.number().int().positive().optional(), asNew: z.enum(["true", "false"]).optional() })
       .parse(req.body);
@@ -152,5 +153,6 @@ documentsRouter.delete("/:id", (req, res) => {
     db.prepare("DELETE FROM documents WHERE id = ? AND user_id = ?").run(id, req.userId);
     return n;
   })();
+  checkpoint();
   res.json({ ok: true, redactedAnswers: redacted });
 });

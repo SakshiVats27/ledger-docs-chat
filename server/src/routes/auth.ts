@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 import { Router } from "express";
 import { z } from "zod";
-import { db } from "../db.js";
+import { checkpoint, db } from "../db.js";
 import { clearSession, rateLimit, requireAuth, setSession } from "../lib/auth.js";
 import { wrap } from "../lib/http.js";
 import { sendPasswordResetEmail } from "../lib/mailer.js";
@@ -133,6 +133,7 @@ authRouter.delete(
       db.prepare("DELETE FROM chunks_fts WHERE user_id = ?").run(req.userId);
       db.prepare("DELETE FROM users WHERE id = ?").run(req.userId);
     })();
+    checkpoint();
     clearSession(res);
     res.json({ ok: true });
   })

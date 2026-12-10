@@ -19,6 +19,8 @@ const isHeading = (l: string) =>
 export function chunkPages(pages: ParsedPage[]): Chunk[] {
   const chunks: Chunk[] = [];
   let section: string | null = null;
+  // A table that runs off the bottom of a page: its header is carried to the next page.
+  let carriedHeader: string | null = null;
 
   for (const { page, text } of pages) {
     const lines = text.split("\n").flatMap((l) => splitLongLine(l.trim())).filter(Boolean);
@@ -27,6 +29,13 @@ export function chunkPages(pages: ParsedPage[]): Chunk[] {
     let added = 0; // lines added since the last flush (overlap lines do not count)
     let tableHeader: string | null = null;
     let chunkSection = section;
+    const continuesTable = !!carriedHeader && lines.length > 0 && isRow(lines[0]) && lines[0] !== carriedHeader;
+    if (continuesTable) {
+      tableHeader = carriedHeader;
+      const note = `[table continues from previous page; header: ${carriedHeader}]`;
+      buf.push(note);
+      size += note.length + 1;
+    }
 
     const flush = () => {
       if (!buf.length) return;
@@ -59,7 +68,8 @@ export function chunkPages(pages: ParsedPage[]): Chunk[] {
       }
       if (isRow(line)) {
         const prev = lines[i - 1];
-        if (!prev || !isRow(prev)) tableHeader = line; // first row of a table
+        const carried = i === 0 && continuesTable;
+        if (!carried && (!prev || !isRow(prev))) tableHeader = line; // first row of a table
       } else {
         tableHeader = null;
       }
@@ -69,6 +79,7 @@ export function chunkPages(pages: ParsedPage[]): Chunk[] {
       size += line.length + 1;
       added++;
     }
+    carriedHeader = lines.length > 0 && isRow(lines[lines.length - 1]) ? tableHeader : null;
     // Do not carry overlap across pages.
     if (added > 0) {
       const body = buf.join("\n").trim();

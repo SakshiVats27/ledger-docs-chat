@@ -1,5 +1,5 @@
 import { config } from "../config.js";
-import { db, deleteChunks } from "../db.js";
+import { checkpoint, db, deleteChunks } from "../db.js";
 import { chunkPages, embeddingInput } from "./chunk.js";
 import { AIError, chat, embed } from "./openai.js";
 import { ParseError, parseFile } from "./parse.js";
@@ -75,6 +75,7 @@ async function ingest(job: IngestJob) {
       return true;
     });
     if (commit()) {
+      checkpoint(); // old version's text must not linger in the WAL file
       console.log(`[ingest] doc ${documentId} v${version}: ${chunks.length} chunks in ${Date.now() - started}ms`);
     }
   } catch (e) {

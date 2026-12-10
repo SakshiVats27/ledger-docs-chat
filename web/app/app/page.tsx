@@ -237,8 +237,13 @@ export default function AppPage() {
                   </div>
                 ) : (
                   <div key={m.id} className="max-w-[95%]">
+                    {m.grounded && m.outdated && (
+                      <p className="mb-1 rounded-t-lg bg-amber-50 px-4 py-2 text-xs text-amber-800">
+                        ⚠ Outdated: a document this answer quoted has a newer version. Ask again to get an answer from the latest version.
+                      </p>
+                    )}
                     {m.grounded ? (
-                      <div className="rounded-lg border border-paper-line bg-white p-4 text-[15px]">
+                      <div className={`rounded-lg border border-paper-line bg-white p-4 text-[15px] ${m.outdated ? "opacity-60" : ""}`}>
                         <AnswerText
                           text={m.content}
                           citations={m.citations}

@@ -167,3 +167,17 @@ export function redactAnswersCiting(documentId: number) {
   }
   return msgIds.length;
 }
+
+/**
+ * With WAL journaling, deleted rows can linger in the -wal file until a checkpoint.
+ * Checkpoint + truncate after deletions so deleted content is gone from disk too.
+ */
+export function checkpoint() {
+  try {
+    // FTS5 keeps deleted terms in old index segments until they are merged; optimize purges them.
+    db.exec("INSERT INTO chunks_fts(chunks_fts) VALUES('optimize')");
+    db.pragma("wal_checkpoint(TRUNCATE)");
+  } catch (e) {
+    console.warn("[db] checkpoint failed", (e as Error).message);
+  }
+}

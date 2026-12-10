@@ -41,13 +41,19 @@ function loadMessages(conversationId: number) {
     .all(conversationId) as { id: number; role: string; content: string; grounded: number; redacted: number; createdAt: string }[];
   const cites = db
     .prepare(
-      `SELECT c.message_id, c.n, c.document_id AS documentId, c.doc_name AS docName, c.version, c.page, c.snippet
-       FROM citations c JOIN messages m ON m.id = c.message_id WHERE m.conversation_id = ? ORDER BY c.n`
+      `SELECT c.message_id, c.n, c.document_id AS documentId, c.doc_name AS docName, c.version, c.page, c.snippet,
+              d.current_version AS currentVersion
+       FROM citations c JOIN messages m ON m.id = c.message_id
+       LEFT JOIN documents d ON d.id = c.document_id
+       WHERE m.conversation_id = ? ORDER BY c.n`
     )
-    .all(conversationId) as { message_id: number; snippet: string; [k: string]: unknown }[];
+    .all(conversationId) as { message_id: number; snippet: string; version: number; currentVersion: number | null; [k: string]: unknown }[];
   const byMsg = new Map<number, unknown[]>();
+  // An answer is outdated if any document it quoted has since been replaced by a newer version.
+  const outdated = new Set<number>();
   for (const c of cites) {
-    const { message_id, snippet, ...rest } = c;
+    const { message_id, snippet, currentVersion, ...rest } = c;
+    if (currentVersion != null && currentVersion > c.version) outdated.add(message_id);
     const parsed = JSON.parse(snippet) as { quote: string; snippet: string };
     const list = byMsg.get(message_id) ?? [];
     list.push({ ...rest, quote: parsed.quote, snippet: parsed.snippet });
@@ -57,6 +63,7 @@ function loadMessages(conversationId: number) {
     ...m,
     grounded: !!m.grounded,
     redacted: !!m.redacted,
+    outdated: outdated.has(m.id),
     citations: byMsg.get(m.id) ?? [],
   }));
 }
@@ -81,11 +88,12 @@ chatRouter.post(
       .parse(req.body);
 
     // History for follow-up resolution: skip redacted answers so deleted content never comes back.
-    const history = (
-      db
-        .prepare("SELECT role, content FROM messages WHERE conversation_id = ? AND redacted = 0 ORDER BY id DESC LIMIT 6")
-        .all(conv.id) as ChatMessage[]
-    ).reverse();
+    // Outdated answers (from a replaced document version) are left out too, so an old figure
+    // can't leak into the search query.
+    const history: ChatMessage[] = loadMessages(conv.id)
+      .filter((m) => !m.redacted && !m.outdated)
+      .slice(-6)
+      .map((m) => ({ role: m.role as ChatMessage["role"], content: m.content }));
 
     const answer = await answerQuestion(req.userId!, content, history, documentIds);
 

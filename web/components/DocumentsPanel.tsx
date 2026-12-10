@@ -174,7 +174,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
             You already have <strong className="text-ink">{current.existingName}</strong>. Is this a newer version of it?
           </p>
           <p className="mt-2 text-sm text-ink-soft">
-            A new version replaces the old one for answers as soon as it is processed. Old version text is deleted.
+            A new version replaces the old one for answers as soon as it is processed. The old version's text is removed from search, and older answers that quoted it are marked outdated.
           </p>
           <div className="mt-6 flex justify-end gap-2">
             <button
@@ -264,7 +264,7 @@ export function DocumentsPanel({ docs, excluded, onToggle, onChanged, onAsk, not
                     ) : v.status === "failed" ? (
                       <span className="text-red-600">failed</span>
                     ) : (
-                      "replaced (text deleted)"
+                      "replaced"
                     )}
                   </span>
                 </li>
